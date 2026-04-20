@@ -32,6 +32,7 @@
                 <h1 class="menu-title">冒险闯关</h1>
                 <p class="menu-subtitle">2D平台跳跃游戏</p>
                 <button id="start-btn" class="menu-btn">开始游戏</button>
+                <button id="level-select-btn" class="menu-btn">选择关卡</button>
                 <button id="how-to-play-btn" class="menu-btn">游戏说明</button>
                 <div id="controls-info" class="controls-info" style="display: none;">
                     <h3>操作说明</h3>
@@ -40,6 +41,11 @@
                     <p>X 或 J: 攻击</p>
                     <p>ESC 或 P: 暂停</p>
                 </div>
+            </div>
+            <div id="level-select-menu" class="menu" style="display: none;">
+                <h2 class="menu-title">选择关卡</h2>
+                <div id="level-grid" class="level-grid"></div>
+                <button id="back-to-menu-btn2" class="menu-btn">返回主菜单</button>
             </div>
             <div id="pause-menu" class="menu" style="display: none;">
                 <h2 class="menu-title">游戏暂停</h2>
@@ -77,7 +83,6 @@
     <script src="js/enemy.js"></script>
     <script src="js/items.js"></script>
     <script src="js/level.js"></script>
-    <script src="js/audio.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/game.js"></script>
     <script src="js/main.js"></script>

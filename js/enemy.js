@@ -1,3 +1,117 @@
+class EnemyStateMachine {
+    constructor(enemy) {
+        this.enemy = enemy;
+        this.states = {
+            patrol: { enter: this.enterPatrol.bind(this), update: this.updatePatrol.bind(this) },
+            chase: { enter: this.enterChase.bind(this), update: this.updateChase.bind(this) },
+            attack: { enter: this.enterAttack.bind(this), update: this.updateAttack.bind(this) },
+            hurt: { enter: this.enterHurt.bind(this), update: this.updateHurt.bind(this) },
+            dead: { enter: this.enterDead.bind(this), update: this.updateDead.bind(this) }
+        };
+        this.currentState = 'patrol';
+        this.stateTime = 0;
+    }
+
+    enterPatrol() {
+        this.stateTime = 0;
+    }
+
+    updatePatrol() {
+        this.stateTime++;
+        
+        const distance = Utils.distance(
+            this.enemy.x + this.enemy.width / 2,
+            this.enemy.y + this.enemy.height / 2,
+            this.enemy.player.x + this.enemy.player.width / 2,
+            this.enemy.player.y + this.enemy.player.height / 2
+        );
+
+        if (distance < this.enemy.chaseDistance) {
+            this.enemy.setState('chase');
+        }
+
+        this.enemy.patrol();
+    }
+
+    enterChase() {
+        this.stateTime = 0;
+    }
+
+    updateChase() {
+        this.stateTime++;
+        
+        const distance = Utils.distance(
+            this.enemy.x + this.enemy.width / 2,
+            this.enemy.y + this.enemy.height / 2,
+            this.enemy.player.x + this.enemy.player.width / 2,
+            this.enemy.player.y + this.enemy.player.height / 2
+        );
+
+        if (distance > this.enemy.chaseDistance * 1.5) {
+            this.enemy.setState('patrol');
+        } else if (distance < 50) {
+            this.enemy.setState('attack');
+        }
+
+        this.enemy.chase();
+    }
+
+    enterAttack() {
+        this.stateTime = 0;
+        this.enemy.attackCooldown = 60;
+    }
+
+    updateAttack() {
+        this.stateTime++;
+        
+        if (this.stateTime > 30) {
+            this.enemy.setState('chase');
+        }
+    }
+
+    enterHurt() {
+        this.stateTime = 0;
+        this.enemy.isHurt = true;
+        this.enemy.hurtTimer = 20;
+    }
+
+    updateHurt() {
+        this.stateTime++;
+        this.enemy.hurtTimer--;
+        
+        if (this.enemy.hurtTimer <= 0) {
+            this.enemy.isHurt = false;
+            this.enemy.setState('patrol');
+        }
+    }
+
+    enterDead() {
+        this.stateTime = 0;
+        this.enemy.isActive = false;
+    }
+
+    updateDead() {
+        this.stateTime++;
+    }
+
+    update() {
+        const state = this.states[this.currentState];
+        if (state) {
+            state.update();
+        }
+    }
+
+    changeState(newState) {
+        if (this.currentState !== newState && this.states[newState]) {
+            this.currentState = newState;
+            const state = this.states[newState];
+            if (state.enter) {
+                state.enter();
+            }
+        }
+    }
+}
+
 class Enemy {
     constructor(x, y, type = 'patrol') {
         this.x = x;
@@ -8,6 +122,7 @@ class Enemy {
         this.velocityY = 0;
         this.direction = Direction.RIGHT;
         this.type = type;
+        this.player = null;
 
         this.health = CONFIG.ENEMY.HEALTH;
         this.maxHealth = CONFIG.ENEMY.HEALTH;
@@ -23,11 +138,13 @@ class Enemy {
         this.isActive = true;
         this.isHurt = false;
         this.hurtTimer = 0;
+        this.attackCooldown = 0;
 
         this.animationFrame = 0;
         this.animationTimer = 0;
 
         this.grounded = false;
+        this.stateMachine = new EnemyStateMachine(this);
     }
 
     reset() {
@@ -40,28 +157,27 @@ class Enemy {
         this.isActive = true;
         this.isHurt = false;
         this.hurtTimer = 0;
+        this.attackCooldown = 0;
+        this.stateMachine.changeState('patrol');
+    }
+
+    setPlayer(player) {
+        this.player = player;
+    }
+
+    setState(newState) {
+        this.state = newState;
+        this.stateMachine.changeState(newState);
     }
 
     update(player, platforms, level) {
         if (!this.isActive) return;
 
-        if (this.isHurt) {
-            this.hurtTimer--;
-            if (this.hurtTimer <= 0) {
-                this.isHurt = false;
-            }
+        if (!this.player) {
+            this.player = player;
         }
 
-        switch (this.state) {
-            case 'patrol':
-                this.patrol();
-                this.checkChase(player);
-                break;
-            case 'chase':
-                this.chase(player);
-                this.checkPatrol(player);
-                break;
-        }
+        this.stateMachine.update();
 
         this.velocityY += CONFIG.GRAVITY;
         if (this.velocityY > 15) {
@@ -92,42 +208,16 @@ class Enemy {
         }
     }
 
-    chase(player) {
-        const dx = player.x - this.x;
+    chase() {
+        if (!this.player) return;
+
+        const dx = this.player.x - this.x;
 
         if (Math.abs(dx) > 10) {
             this.direction = dx > 0 ? Direction.RIGHT : Direction.LEFT;
             this.velocityX = this.direction * this.speed * 1.5;
         } else {
             this.velocityX = 0;
-        }
-    }
-
-    checkChase(player) {
-        const distance = Utils.distance(
-            this.x + this.width / 2,
-            this.y + this.height / 2,
-            player.x + player.width / 2,
-            player.y + player.height / 2
-        );
-
-        if (distance < this.chaseDistance) {
-            this.state = 'chase';
-        }
-    }
-
-    checkPatrol(player) {
-        const distance = Utils.distance(
-            this.x + this.width / 2,
-            this.y + this.height / 2,
-            player.x + player.width / 2,
-            player.y + player.height / 2
-        );
-
-        if (distance > this.chaseDistance * 1.5) {
-            this.state = 'patrol';
-            this.patrolStart = Math.min(this.x, this.patrolStart);
-            this.patrolEnd = Math.max(this.x, this.patrolEnd);
         }
     }
 
@@ -172,8 +262,7 @@ class Enemy {
 
     takeDamage(amount, knockbackDirection = 0) {
         this.health -= amount;
-        this.isHurt = true;
-        this.hurtTimer = 20;
+        this.setState('hurt');
 
         if (knockbackDirection !== 0) {
             this.velocityX = knockbackDirection * 5;
@@ -186,7 +275,7 @@ class Enemy {
     }
 
     die() {
-        this.isActive = false;
+        this.setState('dead');
         Particles.emitEnemyDeath(this.x + this.width / 2, this.y + this.height / 2);
     }
 
@@ -266,39 +355,24 @@ class FlyingEnemy extends Enemy {
     update(player, platforms, level) {
         if (!this.isActive) return;
 
-        if (this.isHurt) {
-            this.hurtTimer--;
-            if (this.hurtTimer <= 0) {
-                this.isHurt = false;
-            }
+        if (!this.player) {
+            this.player = player;
         }
 
-        const distance = Utils.distance(
-            this.x + this.width / 2,
-            this.y + this.height / 2,
-            player.x + player.width / 2,
-            player.y + player.height / 2
-        );
+        this.stateMachine.update();
 
-        if (distance < this.chaseDistance) {
-            this.chase(player);
-        } else {
-            this.float();
-        }
+        this.floatOffset += this.floatSpeed;
+        this.y = this.startY + Math.sin(this.floatOffset) * 30;
 
         this.checkLevelBounds(level);
         this.updateAnimation();
     }
 
-    float() {
-        this.floatOffset += this.floatSpeed;
-        this.y = this.startY + Math.sin(this.floatOffset) * 30;
-        this.velocityX = 0;
-    }
+    chase() {
+        if (!this.player) return;
 
-    chase(player) {
-        const dx = player.x - this.x;
-        const dy = player.y - this.y;
+        const dx = this.player.x - this.x;
+        const dy = this.player.y - this.y;
 
         const speed = this.speed * 1.2;
         const angle = Math.atan2(dy, dx);
@@ -312,6 +386,16 @@ class FlyingEnemy extends Enemy {
         this.direction = dx > 0 ? Direction.RIGHT : Direction.LEFT;
     }
 
+    patrol() {
+        this.floatOffset += this.floatSpeed;
+        this.y = this.startY + Math.sin(this.floatOffset) * 30;
+        this.velocityX = 0;
+    }
+
+    checkEdge(platforms) {
+        // 飞行敌人不需要边缘检测
+    }
+
     render(ctx) {
         if (!this.isActive) return;
 
@@ -322,18 +406,12 @@ class FlyingEnemy extends Enemy {
             ctx.filter = 'brightness(2)';
         }
 
-        ctx.fillStyle = '#9C27B0';
-        ctx.strokeStyle = '#6A1B9A';
-        ctx.lineWidth = 2;
-
-        const wingOffset = Math.sin(this.animationTimer * 0.3) * 5;
-
         ctx.fillStyle = '#7B1FA2';
         ctx.beginPath();
-        ctx.ellipse(this.x - 5, this.y + this.height / 2, 10, 8 + wingOffset, 0, 0, Math.PI * 2);
+        ctx.ellipse(this.x - 5, this.y + this.height / 2, 10, 8 + Math.sin(this.animationTimer * 0.3) * 5, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.beginPath();
-        ctx.ellipse(this.x + this.width + 5, this.y + this.height / 2, 10, 8 + wingOffset, 0, 0, Math.PI * 2);
+        ctx.ellipse(this.x + this.width + 5, this.y + this.height / 2, 10, 8 + Math.sin(this.animationTimer * 0.3) * 5, 0, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = '#9C27B0';

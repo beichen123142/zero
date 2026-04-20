@@ -19,10 +19,15 @@ class Game {
         this.gameLoopId = null;
         this.lastTime = 0;
         this.deltaTime = 0;
+        this.accumulator = 0;
+        this.fixedTimeStep = 16.666;
 
         this.frameCount = 0;
         this.fps = 0;
         this.fpsTimer = 0;
+
+        this.saveData = null;
+        this.levelData = [];
 
         this.init();
     }
@@ -34,6 +39,7 @@ class Game {
         this.resizeCanvas();
         window.addEventListener('resize', () => this.resizeCanvas());
 
+        this.loadSaveData();
         this.setState(GameState.MENU);
     }
 
@@ -44,6 +50,47 @@ class Game {
 
         this.canvas.style.width = `${CONFIG.CANVAS.WIDTH * scale}px`;
         this.canvas.style.height = `${CONFIG.CANVAS.HEIGHT * scale}px`;
+    }
+
+    loadSaveData() {
+        const saveData = Utils.Storage.load(CONFIG.STORAGE.SAVE_KEY);
+        if (saveData) {
+            this.saveData = saveData;
+            this.currentLevelNumber = saveData.currentLevel || 1;
+            this.score = saveData.totalScore || 0;
+            this.levelData = saveData.levels || [];
+        } else {
+            this.saveData = {
+                currentLevel: 1,
+                totalScore: 0,
+                levels: []
+            };
+        }
+    }
+
+    saveGame() {
+        if (this.currentLevel) {
+            const levelSaveData = this.currentLevel.getSaveData();
+            const levelIndex = this.saveData.levels.findIndex(l => l.levelNumber === this.currentLevel.levelNumber);
+            
+            if (levelIndex !== -1) {
+                this.saveData.levels[levelIndex] = {
+                    levelNumber: this.currentLevel.levelNumber,
+                    ...levelSaveData
+                };
+            } else {
+                this.saveData.levels.push({
+                    levelNumber: this.currentLevel.levelNumber,
+                    ...levelSaveData
+                });
+            }
+
+            this.saveData.currentLevel = this.currentLevelNumber;
+            this.saveData.totalScore = this.score;
+            this.saveData.lastPlayed = Date.now();
+
+            Utils.Storage.save(CONFIG.STORAGE.SAVE_KEY, this.saveData);
+        }
     }
 
     setState(newState) {
@@ -67,13 +114,18 @@ class Game {
     }
 
     loadLevel(levelNumber) {
-        const levelData = LevelData.getLevel(levelNumber);
-        if (!levelData) {
+        const level = LevelData.getLevel(levelNumber);
+        if (!level) {
             this.setState(GameState.VICTORY);
             return;
         }
 
-        this.currentLevel = levelData;
+        this.currentLevel = level;
+        
+        const levelSaveData = this.saveData.levels.find(l => l.levelNumber === levelNumber);
+        if (levelSaveData) {
+            level.loadSaveData(levelSaveData);
+        }
 
         if (!this.player) {
             this.player = new Player(
@@ -138,22 +190,41 @@ class Game {
         Particles.clear();
     }
 
+    goToLevelSelect() {
+        this.setState(GameState.LEVEL_SELECT);
+        UI.renderLevelSelect(this.saveData.levels);
+    }
+
+    selectLevel(levelNumber) {
+        this.currentLevelNumber = levelNumber;
+        this.loadLevel(levelNumber);
+        this.setState(GameState.PLAYING);
+    }
+
     gameLoop(currentTime = performance.now()) {
         this.deltaTime = currentTime - this.lastTime;
         this.lastTime = currentTime;
 
-        this.frameCount++;
-        this.fpsTimer += this.deltaTime;
-        if (this.fpsTimer >= 1000) {
-            this.fps = Math.round((this.frameCount * 1000) / this.fpsTimer);
-            this.frameCount = 0;
-            this.fpsTimer = 0;
+        this.accumulator += this.deltaTime;
+
+        if (CONFIG.OPTIMIZATION.ENABLE_FRAME_SKIP) {
+            let framesSkipped = 0;
+            while (this.accumulator >= this.fixedTimeStep && framesSkipped < CONFIG.OPTIMIZATION.MAX_FRAME_SKIP) {
+                this.updateFixed();
+                this.accumulator -= this.fixedTimeStep;
+                framesSkipped++;
+            }
+        } else {
+            this.update();
         }
 
-        this.update();
         this.render();
 
         this.gameLoopId = requestAnimationFrame((t) => this.gameLoop(t));
+    }
+
+    updateFixed() {
+        this.update();
     }
 
     update() {
@@ -225,6 +296,9 @@ class Game {
 
         this.player.addScore(CONFIG.LEVELS.COMPLETE_SCORE);
 
+        this.currentLevel.markCompleted(levelTime, this.player.score);
+        this.saveGame();
+
         UI.setLevelScore(this.player.score);
         UI.setLevelTime(levelTime);
 
@@ -246,6 +320,9 @@ class Game {
                 break;
             case GameState.MENU:
                 this.renderMenuBackground();
+                break;
+            case GameState.LEVEL_SELECT:
+                this.renderLevelSelectBackground();
                 break;
             case GameState.GAME_OVER:
             case GameState.LEVEL_COMPLETE:
@@ -303,6 +380,33 @@ class Game {
         this.ctx.restore();
     }
 
+    renderLevelSelectBackground() {
+        const gradient = this.ctx.createLinearGradient(0, 0, 0, CONFIG.CANVAS.HEIGHT);
+        gradient.addColorStop(0, '#1a1a2e');
+        gradient.addColorStop(0.5, '#16213e');
+        gradient.addColorStop(1, '#0f3460');
+        this.ctx.fillStyle = gradient;
+        this.ctx.fillRect(0, 0, CONFIG.CANVAS.WIDTH, CONFIG.CANVAS.HEIGHT);
+
+        const time = Date.now() / 1000;
+        this.ctx.save();
+        this.ctx.fillStyle = '#4CAF50';
+
+        for (let i = 0; i < 30; i++) {
+            const x = (i * 50 + Math.sin(time + i) * 30) % CONFIG.CANVAS.WIDTH;
+            const y = (i * 30 + Math.cos(time * 0.8 + i) * 20) % CONFIG.CANVAS.HEIGHT;
+            const alpha = 0.2 + Math.sin(time * 2 + i) * 0.1;
+            const size = 2 + Math.sin(time + i * 0.5) * 1;
+
+            this.ctx.globalAlpha = alpha;
+            this.ctx.beginPath();
+            this.ctx.arc(x, y, size, 0, Math.PI * 2);
+            this.ctx.fill();
+        }
+
+        this.ctx.restore();
+    }
+
     renderPauseOverlay() {
         this.ctx.save();
         this.ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
@@ -321,5 +425,18 @@ class Game {
 
     getFPS() {
         return this.fps;
+    }
+
+    getSaveData() {
+        return this.saveData;
+    }
+
+    resetSaveData() {
+        this.saveData = {
+            currentLevel: 1,
+            totalScore: 0,
+            levels: []
+        };
+        Utils.Storage.save(CONFIG.STORAGE.SAVE_KEY, this.saveData);
     }
 }

@@ -1,5 +1,19 @@
 class Particle {
-    constructor(x, y, velocityX, velocityY, color, size, lifetime, gravity) {
+    constructor() {
+        this.x = 0;
+        this.y = 0;
+        this.velocityX = 0;
+        this.velocityY = 0;
+        this.color = '#ffffff';
+        this.size = 4;
+        this.lifetime = 30;
+        this.maxLifetime = 30;
+        this.gravity = 0;
+        this.active = false;
+        this.alpha = 1;
+    }
+
+    init(x, y, velocityX, velocityY, color, size, lifetime, gravity) {
         this.x = x;
         this.y = y;
         this.velocityX = velocityX;
@@ -11,6 +25,7 @@ class Particle {
         this.gravity = gravity || 0;
         this.active = true;
         this.alpha = 1;
+        return this;
     }
 
     update() {
@@ -41,17 +56,8 @@ class Particle {
         );
     }
 
-    reset(x, y, velocityX, velocityY, color, size, lifetime, gravity) {
-        this.x = x;
-        this.y = y;
-        this.velocityX = velocityX;
-        this.velocityY = velocityY;
-        this.color = color || this.color;
-        this.size = size || this.size;
-        this.lifetime = lifetime || this.maxLifetime;
-        this.maxLifetime = lifetime || this.maxLifetime;
-        this.gravity = gravity || 0;
-        this.active = true;
+    reset() {
+        this.active = false;
         this.alpha = 1;
     }
 }
@@ -60,12 +66,14 @@ class ParticleSystem {
     constructor(maxParticles = CONFIG.PARTICLES.MAX_COUNT) {
         this.maxParticles = maxParticles;
         this.particles = [];
-        this.pool = [];
+        this.pool = new ObjectPool(() => new Particle(), maxParticles);
+        this.activeParticles = [];
+        this.renderBatch = new Map();
     }
 
     init() {
         for (let i = 0; i < this.maxParticles; i++) {
-            this.pool.push(new Particle(0, 0, 0, 0, '#ffffff', 4, 30, 0));
+            this.pool.get();
         }
     }
 
@@ -84,15 +92,15 @@ class ParticleSystem {
         } = options;
 
         for (let i = 0; i < count; i++) {
-            const particle = this.getParticle();
+            const particle = this.pool.get();
             if (particle) {
                 const velocityX = Utils.random(minVelocityX, maxVelocityX);
                 const velocityY = Utils.random(minVelocityY, maxVelocityY);
                 const size = Utils.random(minSize, maxSize);
                 const lifetime = Utils.randomInt(minLifetime, maxLifetime);
 
-                particle.reset(x, y, velocityX, velocityY, color, size, lifetime, gravity);
-                this.particles.push(particle);
+                particle.init(x, y, velocityX, velocityY, color, size, lifetime, gravity);
+                this.activeParticles.push(particle);
             }
         }
     }
@@ -202,68 +210,69 @@ class ParticleSystem {
         });
     }
 
-    getParticle() {
-        if (this.pool.length > 0) {
-            return this.pool.pop();
-        }
-
-        if (this.particles.length < this.maxParticles) {
-            return new Particle(0, 0, 0, 0, '#ffffff', 4, 30, 0);
-        }
-
-        return null;
-    }
-
     update() {
-        for (let i = this.particles.length - 1; i >= 0; i--) {
-            const particle = this.particles[i];
+        for (let i = this.activeParticles.length - 1; i >= 0; i--) {
+            const particle = this.activeParticles[i];
             particle.update();
 
             if (!particle.active) {
-                this.pool.push(particle);
-                this.particles.splice(i, 1);
+                this.pool.release(particle);
+                this.activeParticles.splice(i, 1);
             }
         }
     }
 
     render(ctx) {
-        if (this.particles.length === 0) return;
+        if (this.activeParticles.length === 0) return;
+
+        this.renderBatch.clear();
+
+        for (const particle of this.activeParticles) {
+            if (!particle.active) continue;
+
+            const key = `${particle.color},${particle.alpha}`;
+            if (!this.renderBatch.has(key)) {
+                this.renderBatch.set(key, []);
+            }
+            this.renderBatch.get(key).push(particle);
+        }
 
         ctx.save();
 
-        let currentColor = null;
-        let currentAlpha = null;
+        for (const [key, particles] of this.renderBatch.entries()) {
+            const [color, alpha] = key.split(',');
+            ctx.fillStyle = color;
+            ctx.globalAlpha = parseFloat(alpha);
 
-        for (const particle of this.particles) {
-            if (!particle.active) continue;
-
-            if (particle.color !== currentColor) {
-                ctx.fillStyle = particle.color;
-                currentColor = particle.color;
+            for (const particle of particles) {
+                ctx.fillRect(
+                    particle.x - particle.size / 2,
+                    particle.y - particle.size / 2,
+                    particle.size,
+                    particle.size
+                );
             }
-
-            if (particle.alpha !== currentAlpha) {
-                ctx.globalAlpha = particle.alpha;
-                currentAlpha = particle.alpha;
-            }
-
-            ctx.fillRect(
-                particle.x - particle.size / 2,
-                particle.y - particle.size / 2,
-                particle.size,
-                particle.size
-            );
         }
 
         ctx.restore();
     }
 
     clear() {
-        for (const particle of this.particles) {
-            particle.active = false;
-            this.pool.push(particle);
+        for (const particle of this.activeParticles) {
+            particle.reset();
+            this.pool.release(particle);
         }
-        this.particles = [];
+        this.activeParticles = [];
+        this.renderBatch.clear();
+    }
+
+    getStats() {
+        return {
+            activeParticles: this.activeParticles.length,
+            availableParticles: this.pool.availableCount(),
+            totalParticles: this.pool.size(),
+            batchCount: this.renderBatch.size
+        };
     }
 }
 

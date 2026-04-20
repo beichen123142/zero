@@ -1,16 +1,16 @@
 class Item {
-    constructor(x, y, type) {
-        this.x = x;
-        this.y = y;
+    constructor(type) {
+        this.x = 0;
+        this.y = 0;
         this.type = type;
         this.isCollected = false;
-        this.isActive = true;
+        this.isActive = false;
         
         this.animationFrame = 0;
         this.animationTimer = 0;
         this.floatOffset = 0;
         this.floatSpeed = 0.05;
-        this.baseY = y;
+        this.baseY = 0;
 
         this.setupByType();
     }
@@ -41,6 +41,18 @@ class Item {
                 this.color = CONFIG.COLORS.POWERUP;
                 break;
         }
+    }
+
+    init(x, y) {
+        this.x = x;
+        this.y = y;
+        this.baseY = y;
+        this.isCollected = false;
+        this.isActive = true;
+        this.animationFrame = 0;
+        this.animationTimer = 0;
+        this.floatOffset = 0;
+        return this;
     }
 
     update() {
@@ -91,8 +103,6 @@ class Item {
     render(ctx) {
         if (!this.isActive || this.isCollected) return;
 
-        ctx.save();
-
         switch (this.type) {
             case 'coin':
                 this.renderCoin(ctx);
@@ -107,8 +117,6 @@ class Item {
                 this.renderPowerup(ctx);
                 break;
         }
-
-        ctx.restore();
     }
 
     renderCoin(ctx) {
@@ -244,16 +252,32 @@ class Item {
             height: this.height
         };
     }
+
+    reset() {
+        this.isCollected = false;
+        this.isActive = false;
+        this.animationFrame = 0;
+        this.animationTimer = 0;
+        this.floatOffset = 0;
+    }
 }
 
 class Checkpoint {
-    constructor(x, y) {
-        this.x = x;
-        this.y = y;
+    constructor() {
+        this.x = 0;
+        this.y = 0;
         this.width = 32;
         this.height = 64;
         this.isActivated = false;
         this.animationTimer = 0;
+    }
+
+    init(x, y) {
+        this.x = x;
+        this.y = y;
+        this.isActivated = false;
+        this.animationTimer = 0;
+        return this;
     }
 
     update() {
@@ -308,17 +332,31 @@ class Checkpoint {
             height: this.height
         };
     }
+
+    reset() {
+        this.isActivated = false;
+        this.animationTimer = 0;
+    }
 }
 
 class Door {
-    constructor(x, y, requiresKey = false) {
-        this.x = x;
-        this.y = y;
+    constructor() {
+        this.x = 0;
+        this.y = 0;
         this.width = 48;
         this.height = 64;
+        this.requiresKey = false;
+        this.isOpen = false;
+        this.animationTimer = 0;
+    }
+
+    init(x, y, requiresKey = false) {
+        this.x = x;
+        this.y = y;
         this.requiresKey = requiresKey;
         this.isOpen = false;
         this.animationTimer = 0;
+        return this;
     }
 
     update() {
@@ -388,16 +426,29 @@ class Door {
             height: this.height
         };
     }
+
+    reset() {
+        this.isOpen = false;
+        this.animationTimer = 0;
+    }
 }
 
 class Spike {
-    constructor(x, y, width) {
+    constructor() {
+        this.x = 0;
+        this.y = 0;
+        this.width = 0;
+        this.height = 16;
+        this.damage = 1;
+        this.spikeCount = 0;
+    }
+
+    init(x, y, width) {
         this.x = x;
         this.y = y;
         this.width = width;
-        this.height = 16;
-        this.damage = 1;
         this.spikeCount = Math.floor(width / 16);
+        return this;
     }
 
     render(ctx) {
@@ -432,3 +483,49 @@ class Spike {
         };
     }
 }
+
+// 物品对象池
+class ItemPool {
+    constructor() {
+        this.pools = {
+            coin: new ObjectPool(() => new Item('coin'), 50),
+            key: new ObjectPool(() => new Item('key'), 10),
+            health: new ObjectPool(() => new Item('health'), 10),
+            powerup: new ObjectPool(() => new Item('powerup'), 10),
+            checkpoint: new ObjectPool(() => new Checkpoint(), 5),
+            door: new ObjectPool(() => new Door(), 5),
+            spike: new ObjectPool(() => new Spike(), 20)
+        };
+    }
+
+    get(type) {
+        return this.pools[type]?.get();
+    }
+
+    release(item) {
+        if (item && item.type) {
+            item.reset();
+            this.pools[item.type]?.release(item);
+        }
+    }
+
+    clear() {
+        for (const pool of Object.values(this.pools)) {
+            pool.clear();
+        }
+    }
+
+    getStats() {
+        const stats = {};
+        for (const [type, pool] of Object.entries(this.pools)) {
+            stats[type] = {
+                inUse: pool.inUseCount(),
+                available: pool.availableCount(),
+                total: pool.size()
+            };
+        }
+        return stats;
+    }
+}
+
+const ItemPools = new ItemPool();

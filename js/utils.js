@@ -121,6 +121,120 @@ const Utils = {
 
     easeInOutCubic(t) {
         return t < 0.5 ? 4 * t * t * t : (t - 1) * (2 * t - 2) * (2 * t - 2) + 1;
+    },
+
+    // 存储管理
+    Storage: {
+        save(key, data) {
+            try {
+                const saveData = {
+                    version: CONFIG.STORAGE.VERSION,
+                    timestamp: Date.now(),
+                    data: data
+                };
+                localStorage.setItem(key, JSON.stringify(saveData));
+                return true;
+            } catch (error) {
+                console.error('保存失败:', error);
+                return false;
+            }
+        },
+
+        load(key) {
+            try {
+                const saveData = localStorage.getItem(key);
+                if (!saveData) return null;
+                
+                const parsed = JSON.parse(saveData);
+                if (parsed.version !== CONFIG.STORAGE.VERSION) {
+                    console.warn('存档版本不兼容，已重置');
+                    return null;
+                }
+                return parsed.data;
+            } catch (error) {
+                console.error('加载失败:', error);
+                return null;
+            }
+        },
+
+        remove(key) {
+            try {
+                localStorage.removeItem(key);
+                return true;
+            } catch (error) {
+                console.error('删除失败:', error);
+                return false;
+            }
+        },
+
+        clear() {
+            try {
+                localStorage.clear();
+                return true;
+            } catch (error) {
+                console.error('清空失败:', error);
+                return false;
+            }
+        },
+
+        has(key) {
+            return localStorage.getItem(key) !== null;
+        }
+    },
+
+    // 性能监控
+    Performance: {
+        startTime: 0,
+        frameCount: 0,
+        lastTime: 0,
+        fps: 0,
+        fpsHistory: [],
+        maxFps: 0,
+        minFps: 100,
+        avgFps: 0,
+
+        start() {
+            this.startTime = performance.now();
+            this.lastTime = this.startTime;
+            this.frameCount = 0;
+            this.fpsHistory = [];
+        },
+
+        tick() {
+            this.frameCount++;
+            const now = performance.now();
+            const delta = now - this.lastTime;
+            
+            if (delta >= 1000) {
+                this.fps = Math.round((this.frameCount * 1000) / delta);
+                this.fpsHistory.push(this.fps);
+                if (this.fpsHistory.length > 60) {
+                    this.fpsHistory.shift();
+                }
+                
+                this.maxFps = Math.max(this.maxFps, this.fps);
+                this.minFps = Math.min(this.minFps, this.fps);
+                this.avgFps = Math.round(this.fpsHistory.reduce((a, b) => a + b, 0) / this.fpsHistory.length);
+                
+                this.frameCount = 0;
+                this.lastTime = now;
+            }
+        },
+
+        getStats() {
+            return {
+                fps: this.fps,
+                maxFps: this.maxFps,
+                minFps: this.minFps,
+                avgFps: this.avgFps,
+                frameCount: this.frameCount
+            };
+        },
+
+        log() {
+            const stats = this.getStats();
+            console.log(`FPS: ${stats.fps} (Avg: ${stats.avgFps}, Min: ${stats.minFps}, Max: ${stats.maxFps})`);
+        }
     }
 };
 
@@ -195,3 +309,55 @@ const Vector2 = {
         return dx * dx + dy * dy;
     }
 };
+
+// 内存池实现
+class ObjectPool {
+    constructor(createFn, maxSize = 100) {
+        this.createFn = createFn;
+        this.maxSize = maxSize;
+        this.pool = [];
+        this.inUse = new Set();
+    }
+
+    get() {
+        if (this.pool.length > 0) {
+            const obj = this.pool.pop();
+            this.inUse.add(obj);
+            return obj;
+        }
+
+        if (this.inUse.size < this.maxSize) {
+            const obj = this.createFn();
+            this.inUse.add(obj);
+            return obj;
+        }
+
+        return null;
+    }
+
+    release(obj) {
+        if (this.inUse.has(obj)) {
+            this.inUse.delete(obj);
+            if (this.pool.length < this.maxSize) {
+                this.pool.push(obj);
+            }
+        }
+    }
+
+    clear() {
+        this.pool = [];
+        this.inUse.clear();
+    }
+
+    size() {
+        return this.pool.length + this.inUse.size;
+    }
+
+    inUseCount() {
+        return this.inUse.size;
+    }
+
+    availableCount() {
+        return this.pool.length;
+    }
+}

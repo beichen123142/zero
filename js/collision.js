@@ -1,6 +1,48 @@
 class CollisionManager {
-    constructor() {
+    constructor(cellSize = 64) {
+        this.cellSize = cellSize;
+        this.grid = new Map();
+        this.objects = [];
         this.broadPhasePairs = [];
+    }
+
+    clearGrid() {
+        this.grid.clear();
+        this.objects = [];
+        this.broadPhasePairs = [];
+    }
+
+    addObject(obj) {
+        this.objects.push(obj);
+        this.insertIntoGrid(obj);
+    }
+
+    insertIntoGrid(obj) {
+        const cells = this.getCells(obj);
+        
+        for (const cell of cells) {
+            const key = `${Math.floor(cell.x / this.cellSize)},${Math.floor(cell.y / this.cellSize)}`;
+            if (!this.grid.has(key)) {
+                this.grid.set(key, []);
+            }
+            this.grid.get(key).push(obj);
+        }
+    }
+
+    getCells(obj) {
+        const cells = [];
+        const startX = Math.floor(obj.x / this.cellSize);
+        const startY = Math.floor(obj.y / this.cellSize);
+        const endX = Math.floor((obj.x + obj.width) / this.cellSize);
+        const endY = Math.floor((obj.y + obj.height) / this.cellSize);
+
+        for (let x = startX; x <= endX; x++) {
+            for (let y = startY; y <= endY; y++) {
+                cells.push({ x, y });
+            }
+        }
+
+        return cells;
     }
 
     checkAABB(a, b) {
@@ -79,48 +121,47 @@ class CollisionManager {
         return grounded;
     }
 
-    checkEntityCollision(a, b) {
-        return this.checkAABB(a, b);
-    }
+    checkBroadPhase() {
+        this.broadPhasePairs = [];
+        const checked = new Set();
 
-    getOverlapAmount(a, b) {
-        if (!this.checkAABB(a, b)) {
-            return { x: 0, y: 0 };
+        for (let i = 0; i < this.objects.length; i++) {
+            for (let j = i + 1; j < this.objects.length; j++) {
+                const a = this.objects[i];
+                const b = this.objects[j];
+                const key = `${Math.min(i, j)},${Math.max(i, j)}`;
+
+                if (!checked.has(key)) {
+                    checked.add(key);
+                    
+                    if (this.checkAABB(
+                        { x: a.x - 50, y: a.y - 50, width: a.width + 100, height: a.height + 100 },
+                        { x: b.x - 50, y: b.y - 50, width: b.width + 100, height: b.height + 100 }
+                    )) {
+                        this.broadPhasePairs.push({ a, b });
+                    }
+                }
+            }
         }
 
-        const overlapLeft = (a.x + a.width) - b.x;
-        const overlapRight = (b.x + b.width) - a.x;
-        const overlapTop = (a.y + a.height) - b.y;
-        const overlapBottom = (b.y + b.height) - a.y;
-
-        return {
-            left: overlapLeft,
-            right: overlapRight,
-            top: overlapTop,
-            bottom: overlapBottom
-        };
+        return this.broadPhasePairs;
     }
 
-    isOnTop(entity, platform) {
-        return entity.y + entity.height >= platform.y &&
-               entity.y + entity.height <= platform.y + 10 &&
-               entity.x + entity.width > platform.x &&
-               entity.x < platform.x + platform.width;
-    }
-
-    checkBroadPhase(entities) {
+    checkGridBroadPhase() {
         this.broadPhasePairs = [];
+        const checked = new Set();
 
-        for (let i = 0; i < entities.length; i++) {
-            for (let j = i + 1; j < entities.length; j++) {
-                const a = entities[i];
-                const b = entities[j];
-                
-                if (this.checkAABB(
-                    { x: a.x - 50, y: a.y - 50, width: a.width + 100, height: a.height + 100 },
-                    { x: b.x - 50, y: b.y - 50, width: b.width + 100, height: b.height + 100 }
-                )) {
-                    this.broadPhasePairs.push({ a, b });
+        for (const [cellKey, cellObjects] of this.grid.entries()) {
+            for (let i = 0; i < cellObjects.length; i++) {
+                for (let j = i + 1; j < cellObjects.length; j++) {
+                    const a = cellObjects[i];
+                    const b = cellObjects[j];
+                    const key = `${Math.min(i, j)},${Math.max(i, j)}`;
+
+                    if (!checked.has(key)) {
+                        checked.add(key);
+                        this.broadPhasePairs.push({ a, b });
+                    }
                 }
             }
         }
@@ -192,6 +233,32 @@ class CollisionManager {
         }
 
         return null;
+    }
+
+    getObjectsInArea(rect) {
+        const objects = [];
+        const cells = this.getCells(rect);
+
+        for (const cell of cells) {
+            const key = `${Math.floor(cell.x / this.cellSize)},${Math.floor(cell.y / this.cellSize)}`;
+            if (this.grid.has(key)) {
+                for (const obj of this.grid.get(key)) {
+                    if (this.checkAABB(obj, rect) && !objects.includes(obj)) {
+                        objects.push(obj);
+                    }
+                }
+            }
+        }
+
+        return objects;
+    }
+
+    getStats() {
+        return {
+            gridSize: this.grid.size,
+            totalObjects: this.objects.length,
+            broadPhasePairs: this.broadPhasePairs.length
+        };
     }
 }
 

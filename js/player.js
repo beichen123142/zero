@@ -1,3 +1,133 @@
+class PlayerStateMachine {
+    constructor(player) {
+        this.player = player;
+        this.states = {
+            idle: { enter: this.enterIdle.bind(this), update: this.updateIdle.bind(this) },
+            run: { enter: this.enterRun.bind(this), update: this.updateRun.bind(this) },
+            jump: { enter: this.enterJump.bind(this), update: this.updateJump.bind(this) },
+            fall: { enter: this.enterFall.bind(this), update: this.updateFall.bind(this) },
+            attack: { enter: this.enterAttack.bind(this), update: this.updateAttack.bind(this) },
+            hurt: { enter: this.enterHurt.bind(this), update: this.updateHurt.bind(this) }
+        };
+        this.currentState = 'idle';
+        this.stateTime = 0;
+    }
+
+    enterIdle() {
+        this.stateTime = 0;
+    }
+
+    updateIdle() {
+        if (Math.abs(this.player.velocityX) > 0.5) {
+            this.player.setState('run');
+        } else if (!this.player.grounded) {
+            this.player.setState('fall');
+        } else if (Input.isAttackPressed()) {
+            this.player.setState('attack');
+        }
+    }
+
+    enterRun() {
+        this.stateTime = 0;
+    }
+
+    updateRun() {
+        if (Math.abs(this.player.velocityX) < 0.5) {
+            this.player.setState('idle');
+        } else if (!this.player.grounded) {
+            this.player.setState('fall');
+        } else if (Input.isAttackPressed()) {
+            this.player.setState('attack');
+        }
+    }
+
+    enterJump() {
+        this.stateTime = 0;
+    }
+
+    updateJump() {
+        if (this.player.velocityY >= 0) {
+            this.player.setState('fall');
+        } else if (Input.isAttackPressed()) {
+            this.player.setState('attack');
+        }
+    }
+
+    enterFall() {
+        this.stateTime = 0;
+    }
+
+    updateFall() {
+        if (this.player.grounded) {
+            this.player.setState('idle');
+        } else if (Input.isAttackPressed()) {
+            this.player.setState('attack');
+        }
+    }
+
+    enterAttack() {
+        this.stateTime = 0;
+        this.player.isAttacking = true;
+        this.player.attackFrame = 0;
+        this.player.attackCooldown = CONFIG.PLAYER.ATTACK_COOLDOWN;
+    }
+
+    updateAttack() {
+        this.stateTime++;
+        this.player.attackFrame++;
+        
+        if (this.player.attackFrame > 15) {
+            this.player.isAttacking = false;
+            this.player.attackFrame = 0;
+            if (this.player.grounded) {
+                if (Math.abs(this.player.velocityX) > 0.5) {
+                    this.player.setState('run');
+                } else {
+                    this.player.setState('idle');
+                }
+            } else {
+                this.player.setState('fall');
+            }
+        }
+    }
+
+    enterHurt() {
+        this.stateTime = 0;
+    }
+
+    updateHurt() {
+        this.stateTime++;
+        if (this.stateTime > 60) {
+            if (this.player.grounded) {
+                if (Math.abs(this.player.velocityX) > 0.5) {
+                    this.player.setState('run');
+                } else {
+                    this.player.setState('idle');
+                }
+            } else {
+                this.player.setState('fall');
+            }
+        }
+    }
+
+    update() {
+        const state = this.states[this.currentState];
+        if (state) {
+            state.update();
+        }
+    }
+
+    changeState(newState) {
+        if (this.currentState !== newState && this.states[newState]) {
+            this.currentState = newState;
+            const state = this.states[newState];
+            if (state.enter) {
+                state.enter();
+            }
+        }
+    }
+}
+
 class Player {
     constructor(x, y) {
         this.x = x;
@@ -35,6 +165,9 @@ class Player {
 
         this.spawnX = x;
         this.spawnY = y;
+
+        this.stateMachine = new PlayerStateMachine(this);
+        this.collisionCache = {};
     }
 
     reset() {
@@ -54,11 +187,18 @@ class Player {
         this.powerupTimer = 0;
         this.isPoweredUp = false;
         this.state = 'idle';
+        this.stateMachine.changeState('idle');
+        this.collisionCache = {};
     }
 
     setSpawnPoint(x, y) {
         this.spawnX = x;
         this.spawnY = y;
+    }
+
+    setState(newState) {
+        this.state = newState;
+        this.stateMachine.changeState(newState);
     }
 
     update(input, platforms, enemies, items, level) {
@@ -91,14 +231,6 @@ class Player {
             this.attackCooldown--;
         }
 
-        if (this.isAttacking) {
-            this.attackFrame++;
-            if (this.attackFrame > 15) {
-                this.isAttacking = false;
-                this.attackFrame = 0;
-            }
-        }
-
         if (this.powerupTimer > 0) {
             this.powerupTimer--;
             this.isPoweredUp = this.powerupTimer > 0;
@@ -106,6 +238,7 @@ class Player {
 
         this.updateState();
         this.updateAnimation();
+        this.stateMachine.update();
     }
 
     handleInput(input) {
@@ -131,20 +264,8 @@ class Player {
         }
 
         if (input.isAttackPressed() && this.attackCooldown <= 0) {
-            this.attack();
+            this.setState('attack');
         }
-    }
-
-    attack() {
-        this.isAttacking = true;
-        this.attackFrame = 0;
-        this.attackCooldown = CONFIG.PLAYER.ATTACK_COOLDOWN;
-
-        Particles.emitAttack(
-            this.x + this.width / 2,
-            this.y + this.height / 2,
-            this.direction
-        );
     }
 
     getAttackHitbox() {
@@ -187,6 +308,7 @@ class Player {
         this.health -= amount;
         this.isInvincible = true;
         this.invincibleTime = CONFIG.PLAYER.INVINCIBLE_TIME;
+        this.setState('hurt');
 
         Particles.emitDamage(this.x + this.width / 2, this.y + this.height / 2);
 
@@ -220,15 +342,7 @@ class Player {
     }
 
     updateState() {
-        if (this.isAttacking) {
-            this.state = 'attack';
-        } else if (!this.grounded) {
-            this.state = this.velocityY < 0 ? 'jump' : 'fall';
-        } else if (Math.abs(this.velocityX) > 0.5) {
-            this.state = 'run';
-        } else {
-            this.state = 'idle';
-        }
+        // 状态机已经处理了状态转换
     }
 
     updateAnimation() {
@@ -289,5 +403,28 @@ class Player {
             width: this.width,
             height: this.height
         };
+    }
+
+    getSaveData() {
+        return {
+            health: this.health,
+            coins: this.coins,
+            score: this.score,
+            hasKey: this.hasKey,
+            spawnX: this.spawnX,
+            spawnY: this.spawnY
+        };
+    }
+
+    loadSaveData(data) {
+        if (data) {
+            this.health = data.health || this.health;
+            this.coins = data.coins || this.coins;
+            this.score = data.score || this.score;
+            this.hasKey = data.hasKey || this.hasKey;
+            if (data.spawnX && data.spawnY) {
+                this.setSpawnPoint(data.spawnX, data.spawnY);
+            }
+        }
     }
 }

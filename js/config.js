@@ -88,11 +88,24 @@ const CONFIG = {
         JUMP: ['ArrowUp', 'KeyW', 'Space'],
         ATTACK: ['KeyX', 'KeyJ'],
         PAUSE: ['Escape', 'KeyP']
+    },
+    
+    STORAGE: {
+        SAVE_KEY: 'adventure_game_save',
+        VERSION: '1.0'
+    },
+    
+    OPTIMIZATION: {
+        ENABLE_FRAME_SKIP: true,
+        MAX_FRAME_SKIP: 5,
+        ENABLE_CACHE: true,
+        CACHE_SIZE: 100
     }
 };
 
 const GameState = {
     MENU: 'menu',
+    LEVEL_SELECT: 'levelSelect',
     PLAYING: 'playing',
     PAUSED: 'paused',
     GAME_OVER: 'gameOver',

@@ -19,6 +19,12 @@ class Level {
         this.background = levelData.background || 'default';
         this.gravity = levelData.gravity || CONFIG.GRAVITY;
 
+        this.completed = false;
+        this.bestTime = Infinity;
+        this.bestScore = 0;
+        this.collectedCoins = 0;
+        this.totalCoins = 0;
+
         this.parseLevelData();
     }
 
@@ -33,15 +39,19 @@ class Level {
 
         this.enemies = this.data.enemies.map(e => {
             if (e.type === 'flying') {
-                return new FlyingEnemy(e.x, e.y);
+                const enemy = new FlyingEnemy(e.x, e.y);
+                if (e.speed) enemy.speed = e.speed;
+                if (e.health) {
+                    enemy.health = e.health;
+                    enemy.maxHealth = e.health;
+                }
+                return enemy;
             }
             const enemy = new Enemy(e.x, e.y);
             if (e.patrolDistance) {
                 enemy.patrolEnd = e.x + e.patrolDistance;
             }
-            if (e.speed) {
-                enemy.speed = e.speed;
-            }
+            if (e.speed) enemy.speed = e.speed;
             if (e.health) {
                 enemy.health = e.health;
                 enemy.maxHealth = e.health;
@@ -49,20 +59,46 @@ class Level {
             return enemy;
         });
 
-        this.items = this.data.items.map(i => new Item(i.x, i.y, i.type));
+        this.items = this.data.items.map(i => {
+            const item = ItemPools.get(i.type);
+            if (item) {
+                item.init(i.x, i.y);
+                if (i.type === 'coin') this.totalCoins++;
+                return item;
+            }
+            return null;
+        }).filter(Boolean);
 
         this.checkpoints = this.data.checkpoints ?
-            this.data.checkpoints.map(c => new Checkpoint(c.x, c.y)) : [];
+            this.data.checkpoints.map(c => {
+                const checkpoint = ItemPools.get('checkpoint');
+                if (checkpoint) {
+                    checkpoint.init(c.x, c.y);
+                    return checkpoint;
+                }
+                return null;
+            }).filter(Boolean) : [];
 
         this.spikes = this.data.spikes ?
-            this.data.spikes.map(s => new Spike(s.x, s.y, s.width)) : [];
+            this.data.spikes.map(s => {
+                const spike = ItemPools.get('spike');
+                if (spike) {
+                    spike.init(s.x, s.y, s.width);
+                    return spike;
+                }
+                return null;
+            }).filter(Boolean) : [];
 
         if (this.data.door) {
-            this.door = new Door(
-                this.data.door.x,
-                this.data.door.y,
-                this.data.door.requiresKey || false
-            );
+            const door = ItemPools.get('door');
+            if (door) {
+                door.init(
+                    this.data.door.x,
+                    this.data.door.y,
+                    this.data.door.requiresKey || false
+                );
+                this.door = door;
+            }
         }
     }
 
@@ -258,7 +294,11 @@ class Level {
             if (!item.isActive || item.isCollected) continue;
 
             if (Collision.checkAABB(player, item)) {
-                item.collect(player);
+                if (item.collect(player)) {
+                    if (item.type === 'coin') {
+                        this.collectedCoins++;
+                    }
+                }
             }
         }
     }
@@ -303,18 +343,18 @@ class Level {
         }
 
         for (const item of this.items) {
-            item.isCollected = false;
-            item.isActive = true;
-            item.y = item.baseY;
+            item.reset();
         }
 
         for (const checkpoint of this.checkpoints) {
-            checkpoint.isActivated = false;
+            checkpoint.reset();
         }
 
         if (this.door) {
-            this.door.isOpen = false;
+            this.door.reset();
         }
+
+        this.collectedCoins = 0;
     }
 
     getActiveItemsCount() {
@@ -323,6 +363,39 @@ class Level {
 
     getActiveEnemiesCount() {
         return this.enemies.filter(e => e.isActive).length;
+    }
+
+    getCompletionPercentage() {
+        return Math.round((this.collectedCoins / this.totalCoins) * 100);
+    }
+
+    markCompleted(time, score) {
+        this.completed = true;
+        if (time < this.bestTime) {
+            this.bestTime = time;
+        }
+        if (score > this.bestScore) {
+            this.bestScore = score;
+        }
+    }
+
+    getSaveData() {
+        return {
+            completed: this.completed,
+            bestTime: this.bestTime,
+            bestScore: this.bestScore,
+            collectedCoins: this.collectedCoins,
+            totalCoins: this.totalCoins
+        };
+    }
+
+    loadSaveData(data) {
+        if (data) {
+            this.completed = data.completed || false;
+            this.bestTime = data.bestTime || Infinity;
+            this.bestScore = data.bestScore || 0;
+            this.collectedCoins = data.collectedCoins || 0;
+        }
     }
 }
 
@@ -639,12 +712,17 @@ const LevelData = {
     getLevel(levelNumber) {
         const levelData = this.levels.find(l => l.levelNumber === levelNumber);
         if (levelData) {
-            return new Level(levelData);
+            const level = new Level(levelData);
+            return level;
         }
         return null;
     },
 
     getTotalLevels() {
         return this.levels.length;
+    },
+
+    getAllLevels() {
+        return this.levels.map(data => new Level(data));
     }
 };

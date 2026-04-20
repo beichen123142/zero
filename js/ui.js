@@ -11,6 +11,7 @@ class UIManager {
             gameOverMenu: document.getElementById('game-over-menu'),
             levelCompleteMenu: document.getElementById('level-complete-menu'),
             victoryMenu: document.getElementById('victory-menu'),
+            levelSelectMenu: document.getElementById('level-select-menu'),
             hud: document.getElementById('hud'),
 
             healthDisplay: document.getElementById('health'),
@@ -24,6 +25,7 @@ class UIManager {
 
             startBtn: document.getElementById('start-btn'),
             howToPlayBtn: document.getElementById('how-to-play-btn'),
+            levelSelectBtn: document.getElementById('level-select-btn'),
             controlsInfo: document.getElementById('controls-info'),
             resumeBtn: document.getElementById('resume-btn'),
             restartBtn: document.getElementById('restart-btn'),
@@ -34,11 +36,31 @@ class UIManager {
             playAgainBtn: document.getElementById('play-again-btn'),
             victoryMenuBtn: document.getElementById('victory-menu-btn')
         };
+
+        this.createLevelSelectMenu();
+    }
+
+    createLevelSelectMenu() {
+        if (!this.elements.levelSelectMenu) {
+            const uiContainer = document.getElementById('ui-container');
+            const levelSelectMenu = document.createElement('div');
+            levelSelectMenu.id = 'level-select-menu';
+            levelSelectMenu.className = 'menu';
+            levelSelectMenu.style.display = 'none';
+            levelSelectMenu.innerHTML = `
+                <h2 class="menu-title">选择关卡</h2>
+                <div id="level-grid" class="level-grid"></div>
+                <button id="back-to-menu-btn2" class="menu-btn">返回主菜单</button>
+            `;
+            uiContainer.appendChild(levelSelectMenu);
+            this.elements.levelSelectMenu = levelSelectMenu;
+            this.elements.levelGrid = document.getElementById('level-grid');
+            this.elements.backToMenuBtn2 = document.getElementById('back-to-menu-btn2');
+        }
     }
 
     initEventListeners(game) {
         this.elements.startBtn.addEventListener('click', () => {
-            Audio.init();
             game.startGame();
         });
 
@@ -46,6 +68,12 @@ class UIManager {
             const info = this.elements.controlsInfo;
             info.style.display = info.style.display === 'none' ? 'block' : 'none';
         });
+
+        if (this.elements.levelSelectBtn) {
+            this.elements.levelSelectBtn.addEventListener('click', () => {
+                game.goToLevelSelect();
+            });
+        }
 
         this.elements.resumeBtn.addEventListener('click', () => {
             game.resumeGame();
@@ -66,6 +94,12 @@ class UIManager {
         this.elements.backToMenuBtn.addEventListener('click', () => {
             game.goToMainMenu();
         });
+
+        if (this.elements.backToMenuBtn2) {
+            this.elements.backToMenuBtn2.addEventListener('click', () => {
+                game.goToMainMenu();
+            });
+        }
 
         this.elements.nextLevelBtn.addEventListener('click', () => {
             game.nextLevel();
@@ -113,6 +147,10 @@ class UIManager {
                 this.elements.gameMenu.style.display = 'flex';
                 this.elements.hud.style.display = 'none';
                 break;
+            case GameState.LEVEL_SELECT:
+                this.elements.levelSelectMenu.style.display = 'flex';
+                this.elements.hud.style.display = 'none';
+                break;
             case GameState.PAUSED:
                 this.elements.pauseMenu.style.display = 'flex';
                 this.elements.hud.style.display = 'flex';
@@ -137,10 +175,58 @@ class UIManager {
 
     hideAllMenus() {
         this.elements.gameMenu.style.display = 'none';
+        this.elements.levelSelectMenu.style.display = 'none';
         this.elements.pauseMenu.style.display = 'none';
         this.elements.gameOverMenu.style.display = 'none';
         this.elements.levelCompleteMenu.style.display = 'none';
         this.elements.victoryMenu.style.display = 'none';
+    }
+
+    renderLevelSelect(levelData) {
+        if (!this.elements.levelGrid) return;
+
+        this.elements.levelGrid.innerHTML = '';
+
+        const totalLevels = LevelData.getTotalLevels();
+        
+        for (let i = 1; i <= totalLevels; i++) {
+            const level = LevelData.getLevel(i);
+            const saveData = levelData.find(l => l.levelNumber === i);
+            
+            const levelCard = document.createElement('div');
+            levelCard.className = 'level-card';
+            levelCard.innerHTML = `
+                <div class="level-number">${i}</div>
+                <div class="level-name">${level.name}</div>
+                <div class="level-info">
+                    ${saveData && saveData.completed ? `
+                        <div class="level-completed">✓ 已完成</div>
+                        <div class="level-time">${Utils.formatTime(saveData.bestTime)}</div>
+                        <div class="level-score">${saveData.bestScore} 分</div>
+                    ` : `
+                        <div class="level-locked">🔒 未解锁</div>
+                    `}
+                </div>
+            `;
+            
+            levelCard.addEventListener('click', () => {
+                if (saveData && saveData.completed) {
+                    game.selectLevel(i);
+                } else if (i === 1) {
+                    game.selectLevel(i);
+                }
+            });
+            
+            if (saveData && saveData.completed) {
+                levelCard.classList.add('completed');
+            } else if (i === 1) {
+                levelCard.classList.add('unlocked');
+            } else {
+                levelCard.classList.add('locked');
+            }
+            
+            this.elements.levelGrid.appendChild(levelCard);
+        }
     }
 
     setFinalScore(score) {
