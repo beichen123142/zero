@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>优化后的2D平台游戏</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        .game-container {
+            position: relative;
+            margin: 20px 0;
+        }
+        canvas {
+            border: 2px solid #333;
+            background: #111;
+            display: block;
+        }
+        .hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            font-size: 14px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+        }
+        .hud-item {
+            margin: 5px 0;
+        }
+        .menu {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8);
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .menu h2 {
+            color: #FFD700;
+            margin-top: 0;
+        }
+        .menu button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            margin: 10px;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        .menu button:hover {
+            background: #45a049;
+        }
+        .level-select {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            margin: 20px 0;
+        }
+        .level-card {
+            background: rgba(255,255,255,0.1);
+            padding: 20px;
+            border-radius: 5px;
+            text-align: center;
+            cursor: pointer;
+        }
+        .level-card:hover {
+            background: rgba(255,255,255,0.2);
+        }
+        .level-card.completed {
+            background: rgba(76, 175, 80, 0.3);
+        }
+        .level-card.current {
+            background: rgba(255, 215, 0, 0.3);
+        }
+        .level-info {
+            font-size: 12px;
+            margin-top: 5px;
+        }
+        .performance-stats {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            color: white;
+            font-size: 12px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+            background: rgba(0,0,0,0.5);
+            padding: 10px;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>优化后的2D平台游戏</h1>
+    <div class="game-container">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        <div class="hud">
+            <div class="hud-item">分数: <span id="score">0</span></div>
+            <div class="hud-item">生命: <span id="lives">3</span></div>
+            <div class="hud-item">钥匙: <span id="keys">0</span></div>
+            <div class="hud-item">时间: <span id="time">0</span></div>
+        </div>
+        <div class="performance-stats">
+            <div>FPS: <span id="fps">60</span></div>
+            <div>内存: <span id="memory">0</span> MB</div>
+            <div>对象: <span id="objects">0</span></div>
+        </div>
+    </div>
+    <div id="mainMenu" class="menu">
+        <h2>游戏菜单</h2>
+        <button onclick="startGame()">开始游戏</button>
+        <button onclick="showLevelSelect()">关卡选择</button>
+        <button onclick="showOptimizationDemo()">优化演示</button>
+    </div>
+    <div id="levelSelect" class="menu" style="display: none;">
+        <h2>关卡选择</h2>
+        <div class="level-select" id="levelGrid">
+            <!-- 关卡卡片将由JS生成 -->
+        </div>
+        <button onclick="backToMainMenu()">返回</button>
+    </div>
+    <div id="gameOver" class="menu" style="display: none;">
+        <h2>游戏结束</h2>
+        <p>最终分数: <span id="finalScore">0</span></p>
+        <button onclick="restartGame()">重新开始</button>
+        <button onclick="backToMainMenu()">返回菜单</button>
+    </div>
+    <div id="levelComplete" class="menu" style="display: none;">
+        <h2>关卡完成!</h2>
+        <p>分数: <span id="levelScore">0</span></p>
+        <p>时间: <span id="levelTime">0</span>秒</p>
+        <button onclick="nextLevel()">下一关</button>
+        <button onclick="backToMainMenu()">返回菜单</button>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/input.js"></script>
+    <script src="js/collision.js"></script>
+    <script src="js/particles.js"></script>
+    <script src="js/player.js"></script>
+    <script src="js/enemy.js"></script>
+    <script src="js/items.js"></script>
+    <script src="js/level.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/game.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
