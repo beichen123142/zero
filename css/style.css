@@ -1,0 +1,221 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Arial', sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+}
+
+#game-container {
+    position: relative;
+    width: 960px;
+    height: 540px;
+    border-radius: 10px;
+    box-shadow: 0 0 50px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+}
+
+#game-canvas {
+    display: block;
+    background: linear-gradient(180deg, #87CEEB 0%, #E0F6FF 100%);
+}
+
+#ui-container {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+#hud {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+    z-index: 10;
+}
+
+.hud-item {
+    background: rgba(0, 0, 0, 0.6);
+    padding: 8px 16px;
+    border-radius: 20px;
+    color: white;
+    font-weight: bold;
+    font-size: 16px;
+}
+
+.hud-label {
+    color: #aaa;
+    margin-right: 5px;
+}
+
+.hud-value {
+    color: #FFD700;
+}
+
+.menu {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.85);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+    pointer-events: auto;
+}
+
+.menu-title {
+    font-size: 48px;
+    color: #FFD700;
+    text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.5);
+    margin-bottom: 10px;
+    letter-spacing: 2px;
+}
+
+.menu-subtitle {
+    color: #aaa;
+    font-size: 18px;
+    margin-bottom: 40px;
+}
+
+.menu-btn {
+    background: linear-gradient(180deg, #4CAF50 0%, #388E3C 100%);
+    color: white;
+    border: none;
+    padding: 15px 40px;
+    font-size: 18px;
+    font-weight: bold;
+    border-radius: 25px;
+    cursor: pointer;
+    margin: 10px 0;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 15px rgba(76, 175, 80, 0.4);
+    pointer-events: auto;
+}
+
+.menu-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(76, 175, 80, 0.6);
+    background: linear-gradient(180deg, #66BB6A 0%, #43A047 100%);
+}
+
+.menu-btn:active {
+    transform: translateY(1px);
+    box-shadow: 0 2px 10px rgba(76, 175, 80, 0.4);
+}
+
+.controls-info {
+    margin-top: 30px;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 20px 40px;
+    border-radius: 10px;
+    text-align: center;
+}
+
+.controls-info h3 {
+    color: #FFD700;
+    margin-bottom: 15px;
+    font-size: 20px;
+}
+
+.controls-info p {
+    color: #ddd;
+    margin: 8px 0;
+    font-size: 14px;
+}
+
+.final-score {
+    color: white;
+    font-size: 24px;
+    margin-bottom: 10px;
+}
+
+.level-time {
+    color: #aaa;
+    font-size: 16px;
+    margin-bottom: 30px;
+}
+
+.game-over {
+    color: #FF5252;
+}
+
+.level-complete {
+    color: #69F0AE;
+}
+
+.victory {
+    color: #FFD700;
+}
+
+.victory-message {
+    color: #aaa;
+    font-size: 18px;
+    margin-bottom: 30px;
+}
+
+#pause-menu .menu-title {
+    font-size: 36px;
+}
+
+#pause-menu .menu-btn {
+    background: linear-gradient(180deg, #2196F3 0%, #1976D2 100%);
+    box-shadow: 0 4px 15px rgba(33, 150, 243, 0.4);
+}
+
+#pause-menu .menu-btn:hover {
+    box-shadow: 0 6px 20px rgba(33, 150, 243, 0.6);
+    background: linear-gradient(180deg, #42A5F5 0%, #1E88E5 100%);
+}
+
+#game-over-menu .menu-btn:first-of-type,
+#level-complete-menu .menu-btn {
+    background: linear-gradient(180deg, #FF9800 0%, #F57C00 100%);
+    box-shadow: 0 4px 15px rgba(255, 152, 0, 0.4);
+}
+
+#game-over-menu .menu-btn:first-of-type:hover,
+#level-complete-menu .menu-btn:hover {
+    box-shadow: 0 6px 20px rgba(255, 152, 0, 0.6);
+    background: linear-gradient(180deg, #FFB74D 0%, #FB8C00 100%);
+}
+
+#victory-menu .menu-btn {
+    background: linear-gradient(180deg, #9C27B0 0%, #7B1FA2 100%);
+    box-shadow: 0 4px 15px rgba(156, 39, 176, 0.4);
+}
+
+#victory-menu .menu-btn:hover {
+    box-shadow: 0 6px 20px rgba(156, 39, 176, 0.6);
+    background: linear-gradient(180deg, #BA68C8 0%, #8E24AA 100%);
+}
+
+@media (max-width: 1024px) {
+    #game-container {
+        transform: scale(0.8);
+        transform-origin: center center;
+    }
+}
+
+@media (max-width: 800px) {
+    #game-container {
+        transform: scale(0.6);
+    }
+}
