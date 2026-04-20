@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>坦克大战</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="game-container">
+        <div class="game-panel">
+            <div class="game-info">
+                <div class="info-item">
+                    <span class="label">分数:</span>
+                    <span class="value" id="score">0</span>
+                </div>
+                <div class="info-item">
+                    <span class="label">生命:</span>
+                    <span class="value" id="lives">3</span>
+                </div>
+                <div class="info-item">
+                    <span class="label">关卡:</span>
+                    <span class="value" id="level">1</span>
+                </div>
+                <div class="info-item">
+                    <span class="label">敌人:</span>
+                    <span class="value" id="enemies">10</span>
+                </div>
+            </div>
+            <canvas id="gameCanvas" width="520" height="520"></canvas>
+        </div>
+        
+        <div class="start-screen" id="startScreen">
+            <div class="title">
+                <h1>坦克大战</h1>
+                <p class="subtitle">BATTLE CITY</p>
+            </div>
+            <div class="menu">
+                <button class="menu-button" id="startBtn">开始游戏</button>
+                <div class="difficulty">
+                    <span class="difficulty-label">难度:</span>
+                    <div class="difficulty-options">
+                        <button class="difficulty-btn active" data-difficulty="easy">简单</button>
+                        <button class="difficulty-btn" data-difficulty="normal">普通</button>
+                        <button class="difficulty-btn" data-difficulty="hard">困难</button>
+                    </div>
+                </div>
+            </div>
+            <div class="controls">
+                <h3>操作说明</h3>
+                <div class="control-item">
+                    <span class="key">↑ ↓ ← →</span>
+                    <span class="description">移动坦克</span>
+                </div>
+                <div class="control-item">
+                    <span class="key">空格键</span>
+                    <span class="description">发射炮弹</span>
+                </div>
+                <div class="control-item">
+                    <span class="key">P</span>
+                    <span class="description">暂停/继续</span>
+                </div>
+                <div class="control-item">
+                    <span class="key">R</span>
+                    <span class="description">重新开始</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="game-over-screen" id="gameOverScreen" style="display: none;">
+            <div class="game-over-content">
+                <h2 id="gameOverTitle">游戏结束</h2>
+                <div class="final-stats">
+                    <div class="stat-item">
+                        <span class="stat-label">最终分数:</span>
+                        <span class="stat-value" id="finalScore">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">最高关卡:</span>
+                        <span class="stat-value" id="finalLevel">1</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">消灭敌人:</span>
+                        <span class="stat-value" id="enemiesKilled">0</span>
+                    </div>
+                </div>
+                <button class="menu-button" id="restartBtn">再来一局</button>
+            </div>
+        </div>
+        
+        <div class="level-complete-screen" id="levelCompleteScreen" style="display: none;">
+            <div class="level-complete-content">
+                <h2>关卡完成!</h2>
+                <p class="level-info">第 <span id="completedLevel">1</span> 关通过</p>
+                <p class="next-level-hint">准备进入下一关...</p>
+            </div>
+        </div>
+        
+        <div class="pause-screen" id="pauseScreen" style="display: none;">
+            <div class="pause-content">
+                <h2>游戏暂停</h2>
+                <p>按 P 键继续游戏</p>
+            </div>
+        </div>
+    </div>
+    
+    <script src="game.js"></script>
+</body>
+</html>
