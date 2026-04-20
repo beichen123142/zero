@@ -1,430 +1,280 @@
-class PlayerStateMachine {
-    constructor(player) {
-        this.player = player;
-        this.states = {
-            idle: { enter: this.enterIdle.bind(this), update: this.updateIdle.bind(this) },
-            run: { enter: this.enterRun.bind(this), update: this.updateRun.bind(this) },
-            jump: { enter: this.enterJump.bind(this), update: this.updateJump.bind(this) },
-            fall: { enter: this.enterFall.bind(this), update: this.updateFall.bind(this) },
-            attack: { enter: this.enterAttack.bind(this), update: this.updateAttack.bind(this) },
-            hurt: { enter: this.enterHurt.bind(this), update: this.updateHurt.bind(this) }
-        };
-        this.currentState = 'idle';
-        this.stateTime = 0;
-    }
-
-    enterIdle() {
-        this.stateTime = 0;
-    }
-
-    updateIdle() {
-        if (Math.abs(this.player.velocityX) > 0.5) {
-            this.player.setState('run');
-        } else if (!this.player.grounded) {
-            this.player.setState('fall');
-        } else if (Input.isAttackPressed()) {
-            this.player.setState('attack');
-        }
-    }
-
-    enterRun() {
-        this.stateTime = 0;
-    }
-
-    updateRun() {
-        if (Math.abs(this.player.velocityX) < 0.5) {
-            this.player.setState('idle');
-        } else if (!this.player.grounded) {
-            this.player.setState('fall');
-        } else if (Input.isAttackPressed()) {
-            this.player.setState('attack');
-        }
-    }
-
-    enterJump() {
-        this.stateTime = 0;
-    }
-
-    updateJump() {
-        if (this.player.velocityY >= 0) {
-            this.player.setState('fall');
-        } else if (Input.isAttackPressed()) {
-            this.player.setState('attack');
-        }
-    }
-
-    enterFall() {
-        this.stateTime = 0;
-    }
-
-    updateFall() {
-        if (this.player.grounded) {
-            this.player.setState('idle');
-        } else if (Input.isAttackPressed()) {
-            this.player.setState('attack');
-        }
-    }
-
-    enterAttack() {
-        this.stateTime = 0;
-        this.player.isAttacking = true;
-        this.player.attackFrame = 0;
-        this.player.attackCooldown = CONFIG.PLAYER.ATTACK_COOLDOWN;
-    }
-
-    updateAttack() {
-        this.stateTime++;
-        this.player.attackFrame++;
-        
-        if (this.player.attackFrame > 15) {
-            this.player.isAttacking = false;
-            this.player.attackFrame = 0;
-            if (this.player.grounded) {
-                if (Math.abs(this.player.velocityX) > 0.5) {
-                    this.player.setState('run');
-                } else {
-                    this.player.setState('idle');
-                }
-            } else {
-                this.player.setState('fall');
-            }
-        }
-    }
-
-    enterHurt() {
-        this.stateTime = 0;
-    }
-
-    updateHurt() {
-        this.stateTime++;
-        if (this.stateTime > 60) {
-            if (this.player.grounded) {
-                if (Math.abs(this.player.velocityX) > 0.5) {
-                    this.player.setState('run');
-                } else {
-                    this.player.setState('idle');
-                }
-            } else {
-                this.player.setState('fall');
-            }
-        }
-    }
-
-    update() {
-        const state = this.states[this.currentState];
-        if (state) {
-            state.update();
-        }
-    }
-
-    changeState(newState) {
-        if (this.currentState !== newState && this.states[newState]) {
-            this.currentState = newState;
-            const state = this.states[newState];
-            if (state.enter) {
-                state.enter();
-            }
-        }
-    }
-}
-
 class Player {
     constructor(x, y) {
         this.x = x;
         this.y = y;
-        this.width = CONFIG.PLAYER.WIDTH;
-        this.height = CONFIG.PLAYER.HEIGHT;
+        this.width = CONFIG.PLAYER_WIDTH;
+        this.height = CONFIG.PLAYER_HEIGHT;
         this.velocityX = 0;
         this.velocityY = 0;
-        this.speed = CONFIG.PLAYER.SPEED;
-        this.jumpForce = CONFIG.PLAYER.JUMP_FORCE;
-        this.direction = Direction.RIGHT;
-        this.grounded = false;
-        this.wasGrounded = false;
-
-        this.health = CONFIG.PLAYER.MAX_HEALTH;
-        this.maxHealth = CONFIG.PLAYER.MAX_HEALTH;
-        this.invincibleTime = 0;
-        this.isInvincible = false;
-
-        this.isAttacking = false;
-        this.attackCooldown = 0;
-        this.attackFrame = 0;
-        this.attackRange = CONFIG.PLAYER.ATTACK_RANGE;
-        this.attackDamage = CONFIG.PLAYER.ATTACK_DAMAGE;
-
-        this.coins = 0;
+        this.onGround = false;
+        this.lives = CONFIG.PLAYER_MAX_LIVES;
         this.score = 0;
-        this.hasKey = false;
-        this.powerupTimer = 0;
-        this.isPoweredUp = false;
-
-        this.animationFrame = 0;
-        this.animationTimer = 0;
-        this.state = 'idle';
-
-        this.spawnX = x;
-        this.spawnY = y;
-
+        this.keys = 0;
+        this.state = CONFIG.PlayerState.IDLE;
+        this.direction = 1; // 1 = 右, -1 = 左
+        this.attacking = false;
+        this.attackTimer = 0;
+        this.hurtTimer = 0;
+        this.invulnerable = false;
         this.stateMachine = new PlayerStateMachine(this);
-        this.collisionCache = {};
     }
 
-    reset() {
-        this.x = this.spawnX;
-        this.y = this.spawnY;
-        this.velocityX = 0;
-        this.velocityY = 0;
-        this.direction = Direction.RIGHT;
-        this.grounded = false;
-        this.health = this.maxHealth;
-        this.invincibleTime = 0;
-        this.isInvincible = false;
-        this.isAttacking = false;
-        this.attackCooldown = 0;
-        this.attackFrame = 0;
-        this.hasKey = false;
-        this.powerupTimer = 0;
-        this.isPoweredUp = false;
-        this.state = 'idle';
-        this.stateMachine.changeState('idle');
-        this.collisionCache = {};
+    update(input, collisionManager, particleSystem) {
+        this.stateMachine.update(input, collisionManager, particleSystem);
+        this.applyGravity();
+        this.updatePosition();
     }
 
-    setSpawnPoint(x, y) {
-        this.spawnX = x;
-        this.spawnY = y;
-    }
-
-    setState(newState) {
-        this.state = newState;
-        this.stateMachine.changeState(newState);
-    }
-
-    update(input, platforms, enemies, items, level) {
-        this.wasGrounded = this.grounded;
-
-        this.handleInput(input);
-        this.velocityY += CONFIG.GRAVITY;
-
-        if (this.velocityY > 15) {
-            this.velocityY = 15;
+    applyGravity() {
+        if (!this.onGround) {
+            this.velocityY += CONFIG.PLAYER_GRAVITY;
         }
+    }
 
+    updatePosition() {
         this.x += this.velocityX;
         this.y += this.velocityY;
-
-        this.grounded = Collision.resolveCollision(this, platforms);
-
-        if (this.grounded && !this.wasGrounded) {
-            Particles.emitJump(this.x + this.width / 2, this.y + this.height);
-        }
-
-        this.checkLevelBounds(level);
-
-        if (this.invincibleTime > 0) {
-            this.invincibleTime--;
-            this.isInvincible = this.invincibleTime > 0;
-        }
-
-        if (this.attackCooldown > 0) {
-            this.attackCooldown--;
-        }
-
-        if (this.powerupTimer > 0) {
-            this.powerupTimer--;
-            this.isPoweredUp = this.powerupTimer > 0;
-        }
-
-        this.updateState();
-        this.updateAnimation();
-        this.stateMachine.update();
     }
 
-    handleInput(input) {
-        const horizontalAxis = input.getHorizontalAxis();
-
-        if (horizontalAxis !== 0) {
-            this.velocityX = horizontalAxis * this.speed;
-            this.direction = horizontalAxis > 0 ? Direction.RIGHT : Direction.LEFT;
-        } else {
-            this.velocityX *= 0.8;
-            if (Math.abs(this.velocityX) < 0.1) {
-                this.velocityX = 0;
-            }
-        }
-
-        if (input.isJumpPressed() && this.grounded) {
-            this.velocityY = -this.jumpForce;
-            this.grounded = false;
-        }
-
-        if (!input.isJumpHeld() && this.velocityY < 0) {
-            this.velocityY *= 0.7;
-        }
-
-        if (input.isAttackPressed() && this.attackCooldown <= 0) {
-            this.setState('attack');
-        }
-    }
-
-    getAttackHitbox() {
-        if (!this.isAttacking || this.attackFrame < 5 || this.attackFrame > 12) {
-            return null;
-        }
-
-        const damage = this.isPoweredUp ? this.attackDamage * 2 : this.attackDamage;
-
-        return {
-            x: this.direction > 0 ? this.x + this.width : this.x - this.attackRange,
-            y: this.y,
-            width: this.attackRange,
-            height: this.height,
-            damage: damage,
-            direction: this.direction
-        };
-    }
-
-    checkLevelBounds(level) {
-        if (this.x < 0) {
-            this.x = 0;
-            this.velocityX = 0;
-        }
-
-        if (this.x + this.width > level.width) {
-            this.x = level.width - this.width;
-            this.velocityX = 0;
-        }
-
-        if (this.y > level.height + 100) {
-            this.takeDamage(1);
-            this.respawn();
-        }
-    }
-
-    takeDamage(amount) {
-        if (this.isInvincible) return;
-
-        this.health -= amount;
-        this.isInvincible = true;
-        this.invincibleTime = CONFIG.PLAYER.INVINCIBLE_TIME;
-        this.setState('hurt');
-
-        Particles.emitDamage(this.x + this.width / 2, this.y + this.height / 2);
-
-        if (this.health <= 0) {
-            this.health = 0;
-        }
-    }
-
-    respawn() {
-        this.x = this.spawnX;
-        this.y = this.spawnY;
-        this.velocityX = 0;
-        this.velocityY = 0;
-    }
-
-    heal(amount) {
-        this.health = Math.min(this.health + amount, this.maxHealth);
-    }
-
-    addCoins(amount) {
-        this.coins += amount;
-    }
-
-    addScore(amount) {
-        this.score += amount;
-    }
-
-    activatePowerup(duration) {
-        this.powerupTimer = duration;
-        this.isPoweredUp = true;
-    }
-
-    updateState() {
-        // 状态机已经处理了状态转换
-    }
-
-    updateAnimation() {
-        this.animationTimer++;
-        if (this.animationTimer >= 8) {
-            this.animationTimer = 0;
-            this.animationFrame = (this.animationFrame + 1) % 4;
-        }
-    }
-
-    render(ctx) {
+    render(ctx, camera) {
         ctx.save();
-
-        if (this.isInvincible && Math.floor(this.invincibleTime / 4) % 2 === 0) {
+        
+        if (this.invulnerable && Math.floor(Date.now() / 100) % 2 === 0) {
             ctx.globalAlpha = 0.5;
         }
-
-        const centerX = this.x + this.width / 2;
-        const centerY = this.y + this.height / 2;
-
-        ctx.fillStyle = this.isPoweredUp ? '#FFD700' : CONFIG.COLORS.PLAYER;
-        ctx.strokeStyle = CONFIG.COLORS.PLAYER_OUTLINE;
-        ctx.lineWidth = 2;
-
-        ctx.beginPath();
-        ctx.roundRect(this.x, this.y, this.width, this.height, 4);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = '#FFFFFF';
-        const eyeOffsetX = this.direction > 0 ? 8 : -8;
-        const eyeY = this.y + 15;
-        ctx.beginPath();
-        ctx.arc(centerX + eyeOffsetX, eyeY, 5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#000000';
-        ctx.beginPath();
-        ctx.arc(centerX + eyeOffsetX + this.direction * 2, eyeY, 2, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (this.isAttacking) {
-            ctx.globalAlpha = 0.5;
-            ctx.fillStyle = '#FFFF00';
-            const attackX = this.direction > 0 ?
-                this.x + this.width :
-                this.x - this.attackRange;
-            ctx.fillRect(attackX, this.y + 5, this.attackRange, this.height - 10);
-        }
-
+        
+        ctx.fillStyle = CONFIG.COLORS.PLAYER;
+        ctx.fillRect(
+            this.x - camera.x,
+            this.y - camera.y,
+            this.width,
+            this.height
+        );
+        
         ctx.restore();
     }
 
-    getBounds() {
-        return {
-            x: this.x,
-            y: this.y,
-            width: this.width,
-            height: this.height
+    jump() {
+        if (this.onGround && !this.attacking) {
+            this.velocityY = -CONFIG.PLAYER_JUMP_FORCE;
+            this.onGround = false;
+            this.state = CONFIG.PlayerState.JUMP;
+        }
+    }
+
+    attack(particleSystem) {
+        if (!this.attacking && !this.invulnerable) {
+            this.attacking = true;
+            this.attackTimer = 20;
+            this.state = CONFIG.PlayerState.ATTACK;
+            
+            // 发射攻击粒子
+            particleSystem.emit(
+                this.x + this.width / 2 + this.direction * 20,
+                this.y + this.height / 2,
+                5,
+                {
+                    velocityX: this.direction * 5,
+                    velocityY: 0,
+                    color: '#FF5722',
+                    life: 30
+                }
+            );
+        }
+    }
+
+    hurt(damage, particleSystem) {
+        if (!this.invulnerable) {
+            this.lives -= damage;
+            this.invulnerable = true;
+            this.hurtTimer = 60;
+            this.state = CONFIG.PlayerState.HURT;
+            this.velocityX = this.direction * -10;
+            this.velocityY = -5;
+            
+            // 受伤粒子
+            particleSystem.emit(
+                this.x + this.width / 2,
+                this.y + this.height / 2,
+                10,
+                {
+                    color: '#F44336',
+                    life: 40
+                }
+            );
+        }
+    }
+
+    collect(item, particleSystem) {
+        if (item.type === 'coin') {
+            this.score += CONFIG.COIN_VALUE;
+            particleSystem.emit(
+                item.x + item.width / 2,
+                item.y + item.height / 2,
+                8,
+                {
+                    color: CONFIG.COLORS.COIN,
+                    life: 50
+                }
+            );
+        } else if (item.type === 'key') {
+            this.keys++;
+            particleSystem.emit(
+                item.x + item.width / 2,
+                item.y + item.height / 2,
+                6,
+                {
+                    color: CONFIG.COLORS.KEY,
+                    life: 40
+                }
+            );
+        }
+    }
+
+    isDead() {
+        return this.lives <= 0;
+    }
+
+    reset(x, y) {
+        this.x = x;
+        this.y = y;
+        this.velocityX = 0;
+        this.velocityY = 0;
+        this.onGround = false;
+        this.state = CONFIG.PlayerState.IDLE;
+        this.attacking = false;
+        this.attackTimer = 0;
+        this.hurtTimer = 0;
+        this.invulnerable = false;
+    }
+}
+
+class PlayerStateMachine {
+    constructor(player) {
+        this.player = player;
+        this.states = {
+            [CONFIG.PlayerState.IDLE]: this.idleState.bind(this),
+            [CONFIG.PlayerState.RUN]: this.runState.bind(this),
+            [CONFIG.PlayerState.JUMP]: this.jumpState.bind(this),
+            [CONFIG.PlayerState.FALL]: this.fallState.bind(this),
+            [CONFIG.PlayerState.ATTACK]: this.attackState.bind(this),
+            [CONFIG.PlayerState.HURT]: this.hurtState.bind(this),
+            [CONFIG.PlayerState.DEAD]: this.deadState.bind(this)
         };
     }
 
-    getSaveData() {
-        return {
-            health: this.health,
-            coins: this.coins,
-            score: this.score,
-            hasKey: this.hasKey,
-            spawnX: this.spawnX,
-            spawnY: this.spawnY
-        };
-    }
-
-    loadSaveData(data) {
-        if (data) {
-            this.health = data.health || this.health;
-            this.coins = data.coins || this.coins;
-            this.score = data.score || this.score;
-            this.hasKey = data.hasKey || this.hasKey;
-            if (data.spawnX && data.spawnY) {
-                this.setSpawnPoint(data.spawnX, data.spawnY);
+    update(input, collisionManager, particleSystem) {
+        if (this.player.isDead()) {
+            this.player.state = CONFIG.PlayerState.DEAD;
+        }
+        
+        if (this.player.hurtTimer > 0) {
+            this.player.hurtTimer--;
+            if (this.player.hurtTimer === 0) {
+                this.player.invulnerable = false;
             }
         }
+        
+        if (this.player.attackTimer > 0) {
+            this.player.attackTimer--;
+            if (this.player.attackTimer === 0) {
+                this.player.attacking = false;
+            }
+        }
+        
+        const stateFunction = this.states[this.player.state];
+        if (stateFunction) {
+            stateFunction(input, collisionManager, particleSystem);
+        }
+    }
+
+    idleState(input, collisionManager, particleSystem) {
+        this.player.velocityX = 0;
+        
+        if (input.getHorizontalAxis() !== 0) {
+            this.player.state = CONFIG.PlayerState.RUN;
+            this.player.direction = input.getHorizontalAxis();
+        }
+        
+        if (input.isKeyJustPressed(input.keyCodes.SPACE)) {
+            this.player.jump();
+        }
+        
+        if (input.isKeyJustPressed(input.keyCodes.UP)) {
+            this.player.attack(particleSystem);
+        }
+    }
+
+    runState(input, collisionManager, particleSystem) {
+        this.player.velocityX = input.getHorizontalAxis() * CONFIG.PLAYER_SPEED;
+        this.player.direction = input.getHorizontalAxis();
+        
+        if (input.getHorizontalAxis() === 0) {
+            this.player.state = CONFIG.PlayerState.IDLE;
+        }
+        
+        if (input.isKeyJustPressed(input.keyCodes.SPACE)) {
+            this.player.jump();
+        }
+        
+        if (input.isKeyJustPressed(input.keyCodes.UP)) {
+            this.player.attack(particleSystem);
+        }
+    }
+
+    jumpState(input, collisionManager, particleSystem) {
+        this.player.velocityX = input.getHorizontalAxis() * CONFIG.PLAYER_SPEED * 0.8;
+        
+        if (this.player.velocityY > 0) {
+            this.player.state = CONFIG.PlayerState.FALL;
+        }
+        
+        if (input.isKeyJustPressed(input.keyCodes.UP)) {
+            this.player.attack(particleSystem);
+        }
+    }
+
+    fallState(input, collisionManager, particleSystem) {
+        this.player.velocityX = input.getHorizontalAxis() * CONFIG.PLAYER_SPEED * 0.8;
+        
+        if (this.player.onGround) {
+            this.player.state = CONFIG.PlayerState.IDLE;
+            
+            // 跳跃着陆粒子
+            particleSystem.emit(
+                this.player.x + this.player.width / 2,
+                this.player.y + this.player.height,
+                4,
+                {
+                    velocityY: -2,
+                    color: '#9E9E9E',
+                    life: 30
+                }
+            );
+        }
+        
+        if (input.isKeyJustPressed(input.keyCodes.UP)) {
+            this.player.attack(particleSystem);
+        }
+    }
+
+    attackState(input, collisionManager, particleSystem) {
+        this.player.velocityX = this.player.direction * CONFIG.PLAYER_SPEED * 0.5;
+        
+        if (!this.player.attacking) {
+            if (this.player.onGround) {
+                this.player.state = CONFIG.PlayerState.IDLE;
+            } else {
+                this.player.state = CONFIG.PlayerState.FALL;
+            }
+        }
+    }
+
+    hurtState(input, collisionManager, particleSystem) {
+        // 受伤状态下玩家无法控制
+    }
+
+    deadState(input, collisionManager, particleSystem) {
+        // 死亡状态
     }
 }

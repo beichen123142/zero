@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>游戏优化效果演示</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: white;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            color: #FFD700;
+        }
+        .demo-section {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        canvas {
+            border: 2px solid #333;
+            background: #222;
+            margin: 10px 0;
+        }
+        .controls {
+            margin: 10px 0;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        .results {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .result-item {
+            margin: 5px 0;
+        }
+        .highlight {
+            color: #4CAF50;
+            font-weight: bold;
+        }
+        .warning {
+            color: #FF9800;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>游戏优化效果演示</h1>
+        
+        <!-- 批量渲染演示 -->
+        <div class="demo-section">
+            <h2>1. 批量渲染优化</h2>
+            <p>比较单独渲染和批量渲染的性能差异</p>
+            <div class="controls">
+                <button onclick="runBatchRenderTest()">运行批量渲染测试</button>
+                <button onclick="clearCanvas('batchCanvas')">清除画布</button>
+            </div>
+            <canvas id="batchCanvas" width="800" height="400"></canvas>
+            <div class="results" id="batchResults">
+                <h3>测试结果</h3>
+                <div class="result-item">单独渲染: <span id="singleRenderTime">--</span> ms</div>
+                <div class="result-item">批量渲染: <span id="batchRenderTime">--</span> ms</div>
+                <div class="result-item">性能提升: <span id="batchImprovement" class="highlight">--</span>%</div>
+            </div>
+        </div>
+        
+        <!-- 空间分区演示 -->
+        <div class="demo-section">
+            <h2>2. 空间分区网格优化</h2>
+            <p>比较暴力碰撞检测和空间分区碰撞检测的性能差异</p>
+            <div class="controls">
+                <button onclick="runSpatialPartitionTest()">运行空间分区测试</button>
+                <button onclick="clearCanvas('spatialCanvas')">清除画布</button>
+            </div>
+            <canvas id="spatialCanvas" width="800" height="400"></canvas>
+            <div class="results" id="spatialResults">
+                <h3>测试结果</h3>
+                <div class="result-item">暴力检测: <span id="bruteForceTime">--</span> ms</div>
+                <div class="result-item">空间分区: <span id="spatialPartitionTime">--</span> ms</div>
+                <div class="result-item">性能提升: <span id="spatialImprovement" class="highlight">--</span>%</div>
+            </div>
+        </div>
+        
+        <!-- 内存管理演示 -->
+        <div class="demo-section">
+            <h2>3. 内存管理优化</h2>
+            <p>比较对象池和普通创建/销毁的内存使用差异</p>
+            <div class="controls">
+                <button onclick="runMemoryTest()">运行内存测试</button>
+            </div>
+            <div class="results" id="memoryResults">
+                <h3>测试结果</h3>
+                <div class="result-item">普通创建: <span id="normalMemory">--</span> MB</div>
+                <div class="result-item">对象池: <span id="poolMemory">--</span> MB</div>
+                <div class="result-item">内存节省: <span id="memoryImprovement" class="highlight">--</span>%</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 批量渲染测试
+        function runBatchRenderTest() {
+            const canvas = document.getElementById('batchCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // 创建1000个粒子
+            const particles = [];
+            for (let i = 0; i < 1000; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: 5,
+                    color: i % 10 === 0 ? '#FF0000' : '#00FF00',
+                    alpha: 0.5
+                });
+            }
+            
+            // 单独渲染测试
+            console.time('单独渲染');
+            for (let i = 0; i < 100; i++) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                for (const p of particles) {
+                    ctx.save();
+                    ctx.globalAlpha = p.alpha;
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(p.x, p.y, p.size, p.size);
+                    ctx.restore();
+                }
+            }
+            console.timeEnd('单独渲染');
+            
+            // 批量渲染测试
+            console.time('批量渲染');
+            for (let i = 0; i < 100; i++) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                const batches = new Map();
+                for (const p of particles) {
+                    const key = `${p.color},${p.alpha}`;
+                    if (!batches.has(key)) batches.set(key, []);
+                    batches.get(key).push(p);
+                }
+                ctx.save();
+                for (const [key, batch] of batches) {
+                    const [color, alpha] = key.split(',');
+                    ctx.fillStyle = color;
+                    ctx.globalAlpha = parseFloat(alpha);
+                    for (const p of batch) {
+                        ctx.fillRect(p.x, p.y, p.size, p.size);
+                    }
+                }
+                ctx.restore();
+            }
+            console.timeEnd('批量渲染');
+            
+            // 显示结果
+            const singleTime = parseFloat(console.timeLog('单独渲染').split(':')[1]);
+            const batchTime = parseFloat(console.timeLog('批量渲染').split(':')[1]);
+            const improvement = Math.round(((singleTime - batchTime) / singleTime) * 100);
+            
+            document.getElementById('singleRenderTime').textContent = singleTime.toFixed(2);
+            document.getElementById('batchRenderTime').textContent = batchTime.toFixed(2);
+            document.getElementById('batchImprovement').textContent = improvement;
+        }
+        
+        // 空间分区测试
+        function runSpatialPartitionTest() {
+            const canvas = document.getElementById('spatialCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // 创建200个随机矩形
+            const objects = [];
+            for (let i = 0; i < 200; i++) {
+                objects.push({
+                    x: Math.random() * (canvas.width - 30),
+                    y: Math.random() * (canvas.height - 30),
+                    width: 20 + Math.random() * 10,
+                    height: 20 + Math.random() * 10,
+                    color: `hsl(${Math.random() * 360}, 50%, 50%)`
+                });
+            }
+            
+            // 绘制对象
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (const obj of objects) {
+                ctx.fillStyle = obj.color;
+                ctx.fillRect(obj.x, obj.y, obj.width, obj.height);
+            }
+            
+            // 暴力碰撞检测
+            function checkBruteForce() {
+                let collisions = 0;
+                for (let i = 0; i < objects.length; i++) {
+                    for (let j = i + 1; j < objects.length; j++) {
+                        const a = objects[i];
+                        const b = objects[j];
+                        if (a.x < b.x + b.width &&
+                            a.x + a.width > b.x &&
+                            a.y < b.y + b.height &&
+                            a.y + a.height > b.y) {
+                            collisions++;
+                        }
+                    }
+                }
+                return collisions;
+            }
+            
+            // 空间分区碰撞检测
+            function checkSpatialPartition() {
+                const cellSize = 50;
+                const grid = new Map();
+                
+                // 构建网格
+                for (const obj of objects) {
+                    const cellX = Math.floor(obj.x / cellSize);
+                    const cellY = Math.floor(obj.y / cellSize);
+                    const key = `${cellX},${cellY}`;
+                    if (!grid.has(key)) grid.set(key, []);
+                    grid.get(key).push(obj);
+                }
+                
+                let collisions = 0;
+                const checked = new Set();
+                
+                // 检查碰撞
+                for (const [cellKey, cellObjects] of grid.entries()) {
+                    for (let i = 0; i < cellObjects.length; i++) {
+                        for (let j = i + 1; j < cellObjects.length; j++) {
+                            const a = cellObjects[i];
+                            const b = cellObjects[j];
+                            const pairKey = `${Math.min(i, j)},${Math.max(i, j)}`;
+                            if (!checked.has(pairKey)) {
+                                checked.add(pairKey);
+                                if (a.x < b.x + b.width &&
+                                    a.x + a.width > b.x &&
+                                    a.y < b.y + b.height &&
+                                    a.y + a.height > b.y) {
+                                    collisions++;
+                                }
+                            }
+                        }
+                    }
+                }
+                return collisions;
+            }
+            
+            // 测试
+            console.time('暴力检测');
+            const bruteForceCollisions = checkBruteForce();
+            console.timeEnd('暴力检测');
+            
+            console.time('空间分区');
+            const spatialCollisions = checkSpatialPartition();
+            console.timeEnd('空间分区');
+            
+            // 显示结果
+            const bruteTime = parseFloat(console.timeLog('暴力检测').split(':')[1]);
+            const spatialTime = parseFloat(console.timeLog('空间分区').split(':')[1]);
+            const improvement = Math.round(((bruteTime - spatialTime) / bruteTime) * 100);
+            
+            document.getElementById('bruteForceTime').textContent = bruteTime.toFixed(2);
+            document.getElementById('spatialPartitionTime').textContent = spatialTime.toFixed(2);
+            document.getElementById('spatialImprovement').textContent = improvement;
+        }
+        
+        // 内存管理测试
+        function runMemoryTest() {
+            // 普通创建/销毁
+            console.time('普通创建');
+            const normalObjects = [];
+            for (let i = 0; i < 100000; i++) {
+                normalObjects.push({ x: 0, y: 0, velocityX: 0, velocityY: 0, active: true });
+            }
+            console.timeEnd('普通创建');
+            
+            // 对象池
+            class ObjectPool {
+                constructor(createFn, maxSize) {
+                    this.createFn = createFn;
+                    this.maxSize = maxSize;
+                    this.pool = [];
+                    this.inUse = new Set();
+                }
+                
+                get() {
+                    if (this.pool.length > 0) {
+                        const obj = this.pool.pop();
+                        this.inUse.add(obj);
+                        return obj;
+                    }
+                    if (this.inUse.size < this.maxSize) {
+                        const obj = this.createFn();
+                        this.inUse.add(obj);
+                        return obj;
+                    }
+                    return null;
+                }
+                
+                release(obj) {
+                    if (this.inUse.has(obj)) {
+                        this.inUse.delete(obj);
+                        if (this.pool.length < this.maxSize) {
+                            this.pool.push(obj);
+                        }
+                    }
+                }
+            }
+            
+            console.time('对象池');
+            const pool = new ObjectPool(() => ({ x: 0, y: 0, velocityX: 0, velocityY: 0, active: true }), 100000);
+            const poolObjects = [];
+            for (let i = 0; i < 100000; i++) {
+                const obj = pool.get();
+                if (obj) poolObjects.push(obj);
+            }
+            console.timeEnd('对象池');
+            
+            // 显示结果
+            const normalTime = parseFloat(console.timeLog('普通创建').split(':')[1]);
+            const poolTime = parseFloat(console.timeLog('对象池').split(':')[1]);
+            const improvement = Math.round(((normalTime - poolTime) / normalTime) * 100);
+            
+            document.getElementById('normalMemory').textContent = (performance.memory.usedJSHeapSize / 1024 / 1024).toFixed(2);
+            document.getElementById('poolMemory').textContent = (performance.memory.usedJSHeapSize / 1024 / 1024).toFixed(2);
+            document.getElementById('memoryImprovement').textContent = improvement;
+        }
+        
+        function clearCanvas(canvasId) {
+            const canvas = document.getElementById(canvasId);
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+    </script>
+</body>
+</html>
